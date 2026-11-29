@@ -161,6 +161,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .calc-sum{background:var(--surface);border-radius:12px;padding:12px;font-size:15px}
 
 /* Water */
+.gls-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.gls{position:relative;width:20px;height:26px;border-radius:3px 3px 7px 7px;background:var(--surface-2);overflow:hidden}
+.gls i{position:absolute;left:0;right:0;bottom:0;background:var(--water);transition:height .5s}
+.water-why{margin-top:12px;font-size:12.5px;color:var(--fg-2);line-height:1.45}
+.water-mini{display:flex;align-items:center;gap:12px}
+.water-mini .wm-bar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin-top:6px}
+.water-mini .wm-bar i{display:block;height:100%;background:var(--water);border-radius:99px}
 .glass-wrap{display:flex;align-items:center;gap:20px}
 .glass{position:relative;width:120px;height:170px;flex:none;border-radius:20px 20px 34px 34px;background:var(--surface-2);overflow:hidden}
 .glass .fill{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,var(--water-2),var(--water));transition:height .9s cubic-bezier(.3,.7,.2,1)}
@@ -282,7 +289,7 @@ textarea{width:100%;min-height:90px;border:0;border-radius:12px;background:var(-
 'use strict';
 /* ---------- storage ---------- */
 var KEY='ritmo-digiuno-v1';
-var DEF={settings:{protocol:'16:8',custom:16,waterGoal:2000,glass:250,height:'',goalWeight:'',age:'',sex:'',activity:1.2,deficit:500,theme:'auto',notify:false},
+var DEF={settings:{protocol:'16:8',custom:16,waterGoal:2000,waterAuto:true,glass:250,height:'',goalWeight:'',age:'',sex:'',activity:1.2,deficit:500,theme:'auto',notify:false},
   current:null,fasts:[],water:{},weights:[],cal:{}};
 var S;
 function load(){try{var r=localStorage.getItem(KEY);S=r?JSON.parse(r):null}catch(e){S=null}
@@ -388,6 +395,8 @@ function vTimer(){
       '<div class="time-box" style="cursor:default"><span class="tiny">Fine prevista</span><b class="num" id="t-end">'+dayLabel(Date.now()+target*H)+', '+clock(Date.now()+target*H)+'</b></div></div>'+
       '<button class="btn btn-primary" data-act="start">Inizia digiuno '+(target)+'h</button>';
   }
+  var WPt=waterPlan(),wt=sum(todayWater()),glt=+S.settings.glass||250;
+  html+='<div class="card water-mini"><span style="color:var(--water);flex:none">'+ICON.drop.replace('<svg','<svg width="30" height="30" style="stroke:currentColor;fill:none;stroke-width:2"')+'</span><div style="flex:1;min-width:0"><div class="small"><b>Acqua: '+L(wt)+' di '+L(WPt.goal)+' L</b></div><div class="tiny muted">'+(wt>=WPt.goal?'Obiettivo raggiunto':'Mancano '+L(WPt.goal-wt)+' L')+'</div><div class="wm-bar"><i style="width:'+Math.min(100,wt/WPt.goal*100)+'%"></i></div></div><button class="btn btn-soft btn-sm" data-water="'+glt+'" style="flex:none;color:var(--water)">+'+glt+' ml</button></div>';
   html+='<div class="card"><div class="card-h"><h2>Fasi del digiuno</h2><span class="tiny muted">indicative</span></div><div class="phases" id="phases"></div></div>'+
     '<p class="note">Le fasi sono una stima generale, variano da persona a persona. Se hai condizioni mediche, sei in gravidanza o assumi farmaci, parla con il tuo medico prima di digiunare.</p>';
   return html;
@@ -496,17 +505,28 @@ function notifyDone(h){
 /* ---- Water ---- */
 function todayWater(){var k=dkey(Date.now());var a=S.water[k];return Array.isArray(a)?a:[]}
 function sum(a){return a.reduce(function(s,x){return s+x.ml},0)}
+function waterPlan(){
+  var w=lastWeight(),k=dkey(Date.now()),sport=calItems(k).filter(function(x){return x.kind==='sport'}).reduce(function(a,x){return a+x.kcal},0);
+  if(S.settings.waterAuto!==false&&w){var base=Math.round(w*33/100)*100,extra=Math.round(sport/100)*100;
+    return {goal:base+extra,auto:true,base:base,extra:extra,w:w,sport:sport}}
+  return {goal:+S.settings.waterGoal||2000,auto:false,needW:S.settings.waterAuto!==false&&!w};
+}
+function glassesRow(tot,goal,gl){var n=Math.min(16,Math.ceil(goal/gl)),f=tot/gl,h='';
+  for(var i=0;i<n;i++){var fr=Math.max(0,Math.min(1,f-i));h+='<span class="gls" aria-hidden="true"><i style="height:'+(fr*100)+'%"></i></span>'}
+  return '<div class="gls-row" title="'+Math.floor(f)+' di '+Math.ceil(goal/gl)+' bicchieri">'+h+'</div>'}
 function vWater(){
-  var g=+S.settings.waterGoal||2000,items=todayWater(),tot=sum(items),pct=Math.min(tot/g,1),gl=+S.settings.glass||250;
+  var WP=waterPlan(),g=WP.goal,items=todayWater(),tot=sum(items),pct=Math.min(tot/g,1),gl=+S.settings.glass||250;
   var days=[];for(var i=6;i>=0;i--){var t=Date.now()-i*864e5,k=dkey(t);days.push({k:k,t:t,ml:sum(Array.isArray(S.water[k])?S.water[k]:[])})}
   var max=Math.max(g*1.15,Math.max.apply(null,days.map(function(d){return d.ml})));
   var bars=days.map(function(d,i){return '<div class="bar'+(d.ml<g?' under':'')+(i===6?' today':'')+'" title="'+L(d.ml)+' L"><i style="height:'+Math.max(2,d.ml/max*96)+'px"></i><span>'+DOW[new Date(d.t).getDay()].slice(0,1).toUpperCase()+'</span></div>'}).join('');
   var avg=Math.round(days.reduce(function(s,d){return s+d.ml},0)/7),hit=days.filter(function(d){return d.ml>=g}).length;
   return header('Idratazione','Acqua')+
   '<div class="card"><div class="glass-wrap"><div class="glass" aria-hidden="true"><div class="fill" style="height:'+(pct*100)+'%"><svg class="wave" viewBox="0 0 240 12" preserveAspectRatio="none"><path d="M0 6 Q15 0 30 6 T60 6 T90 6 T120 6 T150 6 T180 6 T210 6 T240 6 V12 H0z"/></svg></div></div>'+
-  '<div style="min-width:0"><div class="eyebrow">Oggi</div><div class="big num">'+L(tot)+'<span style="font-size:20px;color:var(--fg-2)"> L</span></div>'+
-  '<div class="muted small num" style="margin-top:4px">obiettivo '+L(g)+' L · '+Math.round(tot/g*100)+'%</div>'+
-  '<div class="small" style="margin-top:10px;font-weight:600;color:'+(tot>=g?'var(--good)':'var(--fg-2)')+'">'+(tot>=g?'Obiettivo raggiunto':'Ancora '+L(g-tot)+' L, circa '+Math.ceil((g-tot)/gl)+' bicchieri')+'</div></div></div></div>'+
+  '<div style="min-width:0;flex:1"><div class="eyebrow" style="color:var(--water)">Da bere oggi</div><div class="big num" style="font-size:52px">'+L(g)+'<span style="font-size:22px;color:var(--fg-2)"> L</span></div>'+
+  '<div class="small num" style="margin-top:6px">Bevuti <b>'+L(tot)+' L</b> · '+Math.round(tot/g*100)+'%</div>'+
+  '<div class="small" style="margin-top:4px;font-weight:700;color:'+(tot>=g?'var(--good)':'var(--water)')+'">'+(tot>=g?'Obiettivo raggiunto':'Mancano '+L(g-tot)+' L, circa '+Math.ceil((g-tot)/gl)+' bicchieri')+'</div></div></div>'+
+  glassesRow(tot,g,gl)+
+  '<div class="water-why">'+(WP.auto?'Calcolato per te: '+kg(WP.w)+' kg × 33 ml = '+L(WP.base)+' L'+(WP.extra?' + '+L(WP.extra)+' L per lo sport di oggi':'')+'. Durante il digiuno bere bene aiuta contro fame e mal di testa.':(WP.needW?'Registra il tuo peso per avere l’obiettivo calcolato su di te.':'Obiettivo impostato a mano nelle impostazioni.'))+'</div></div>'+
   '<div class="quick">'+
     '<button class="qbtn" data-water="150">'+ICON.cup+'150<small>ml</small></button>'+
     '<button class="qbtn" data-water="'+gl+'">'+ICON.drop+gl+'<small>bicchiere</small></button>'+
@@ -520,7 +540,7 @@ function vWater(){
   '</div></div>';
 }
 function addWater(ml){ml=Math.round(+ml);if(!(ml>0))return;var k=dkey(Date.now());if(!Array.isArray(S.water[k]))S.water[k]=[];var before=sum(S.water[k]);S.water[k].push({t:Date.now(),ml:ml});save();haptic();
-  var g=+S.settings.waterGoal||2000;toast(before<g&&before+ml>=g?'💧 Obiettivo giornaliero raggiunto!':'+'+ml+' ml');render()}
+  var g=waterPlan().goal;toast(before<g&&before+ml>=g?'💧 Obiettivo giornaliero raggiunto!':'+'+ml+' ml');render()}
 
 /* ---- Weight ---- */
 function sortedW(){return S.weights.slice().sort(function(a,b){return a.d<b.d?-1:1})}
@@ -733,7 +753,8 @@ function openSettings(){
    '<div class="set"><label for="s-act">Attività quotidiana<br><span class="tiny muted">sport escluso, lo aggiungi nel diario</span></label><select id="s-act"><option value="1.2">Sedentaria</option><option value="1.375">Leggera</option><option value="1.55">Moderata</option><option value="1.725">Molto attiva</option></select></div>'+
    '<div class="set"><label for="s-goal">Peso obiettivo (kg)</label><input id="s-goal" type="number" inputmode="decimal" step="0.1" min="30" max="300" value="'+esc(s.goalWeight)+'" placeholder="70"></div></div>'+
   '<p class="group-title">Acqua</p><div class="group">'+
-   '<div class="set"><label for="s-wgoal">Obiettivo giornaliero (ml)</label><input id="s-wgoal" type="number" inputmode="numeric" step="100" min="500" max="6000" value="'+s.waterGoal+'"></div>'+
+   '<div class="set"><label for="s-wauto">Calcola dal peso<br><span class="tiny muted">33 ml per kg, più lo sport del giorno</span></label><input id="s-wauto" class="switch" type="checkbox"'+(s.waterAuto!==false?' checked':'')+'></div>'+
+   '<div class="set"><label for="s-wgoal">Obiettivo manuale (ml)</label><input id="s-wgoal" type="number" inputmode="numeric" step="100" min="500" max="6000" value="'+s.waterGoal+'"></div>'+
    '<div class="set"><label for="s-glass">Bicchiere (ml)</label><input id="s-glass" type="number" inputmode="numeric" step="10" min="50" max="1000" value="'+s.glass+'"></div></div>'+
   '<p class="group-title">Aspetto e avvisi</p><div class="group">'+
    '<div class="set"><label for="s-theme">Tema</label><select id="s-theme"><option value="auto">Automatico</option><option value="light">Chiaro</option><option value="dark">Scuro</option></select></div>'+
@@ -757,6 +778,7 @@ document.addEventListener('change',function(e){
   else if(id==='s-act'){s.activity=+v||1.2;save()}
   else if(id==='f-start'||id==='f-end'||id==='f-proto'){updFastCalc()}
   else if(id==='s-goal'){s.goalWeight=v?Math.round(+v*10)/10:'';save()}
+  else if(id==='s-wauto'){s.waterAuto=e.target.checked;save()}
   else if(id==='s-wgoal'){if(+v>=200){s.waterGoal=Math.round(+v);save()}}
   else if(id==='s-glass'){if(+v>=20){s.glass=Math.round(+v);save()}}
   else if(id==='s-theme'){s.theme=v;save();applyTheme()}
