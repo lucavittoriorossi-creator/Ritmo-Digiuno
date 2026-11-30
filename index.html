@@ -38,7 +38,9 @@
   --good:#3DD07F; --weight:#9A82FF; --ring-track:rgba(255,255,255,.08); --bar:rgba(24,24,30,.78);
   --shadow:none; color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
+html,body{height:100%;overflow:hidden}
+.scroller{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-top:env(safe-area-inset-top,0px)}
+body.typing .tabbar{transform:translateY(110%)}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.4;
   -webkit-font-smoothing:antialiased;overscroll-behavior-y:none;-webkit-user-select:none;user-select:none}
 input,button,select{font:inherit;color:inherit}
@@ -234,7 +236,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .legend i.p{background:none;box-shadow:inset 0 0 0 2px var(--accent)}
 
 /* Tab bar */
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;transition:transform .2s;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
   border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
 .tabbar nav{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
 .tab{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0;font-size:11px;font-weight:600;color:var(--fg-3);cursor:pointer}
@@ -270,7 +272,7 @@ textarea{width:100%;min-height:90px;border:0;border-radius:12px;background:var(-
 @media (max-width:360px){h1{font-size:30px}.quick{grid-template-columns:repeat(2,1fr)}}
 </style>
 
-<main class="app" id="app"></main>
+<div class="scroller" id="scroller"><main class="app" id="app"></main></div>
 
 <div class="tabbar"><nav role="tablist">
   <button class="tab" role="tab" data-tab="timer" id="tab-timer"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>Digiuno</button>
@@ -355,7 +357,7 @@ applyTheme();
 /* ---------- views ---------- */
 var tab='timer';try{tab=localStorage.getItem(KEY+'-tab')||'timer'}catch(e){}
 var weightRange='3m';
-function go(t){tab=t;try{localStorage.setItem(KEY+'-tab',t)}catch(e){}render();window.scrollTo(0,0)}
+function go(t){tab=t;try{localStorage.setItem(KEY+'-tab',t)}catch(e){}render();var sc=$('#scroller');if(sc)sc.scrollTop=0}
 
 function render(){
   document.querySelectorAll('.tab').forEach(function(b){b.setAttribute('aria-selected',b.dataset.tab===tab)});
@@ -830,6 +832,10 @@ document.addEventListener('submit',function(e){e.preventDefault();
     var k=dkey(Date.now());S.weights=S.weights.filter(function(w){return w.d!==k});S.weights.push({d:k,kg:Math.round(x*10)/10});save();haptic();toast('Peso salvato: '+kg(x)+' kg');render()}
 });
 setInterval(function(){tick(false)},1000);
+/* Hide the tab bar while the keyboard is open, so iOS can't leave it floating mid-screen */
+function isTyping(el){return el&&(el.tagName==='TEXTAREA'||el.tagName==='SELECT'||(el.tagName==='INPUT'&&!/^(checkbox|radio|button|submit)$/.test(el.type)))}
+document.addEventListener('focusin',function(e){if(isTyping(e.target))document.body.classList.add('typing')});
+document.addEventListener('focusout',function(){setTimeout(function(){if(!isTyping(document.activeElement)){document.body.classList.remove('typing');window.scrollTo(0,0)}},50)});
 document.addEventListener('visibilitychange',function(){if(!document.hidden){load();render()}});
 window.addEventListener('resize',function(){if(tab==='weight')drawWeight()});
 render();scheduleNotify();
