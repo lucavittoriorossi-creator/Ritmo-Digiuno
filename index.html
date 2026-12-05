@@ -139,6 +139,16 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .pstat .track{height:10px;border-radius:99px;background:var(--surface-2);overflow:hidden}
 .pstat .track i{display:block;height:100%;background:linear-gradient(90deg,var(--accent-2),var(--accent));border-radius:99px}
 
+/* Day picker */
+.daybar{display:grid;grid-template-columns:38px 1fr 38px;gap:10px;align-items:center}
+.daybar .icon-btn:disabled{opacity:.3}
+.dpick{position:relative;display:flex;flex-direction:column;align-items:center;background:var(--surface);border-radius:14px;padding:7px 10px;box-shadow:var(--shadow);cursor:pointer}
+.dpick .tiny{color:var(--fg-2);font-weight:600;text-transform:uppercase;letter-spacing:.05em;font-size:10.5px}
+.dpick b{font-size:16px;text-transform:capitalize}
+.dpick.past{background:color-mix(in srgb,var(--accent) 14%,var(--surface));box-shadow:inset 0 0 0 1.5px var(--accent)}
+.dpick.past .tiny{color:var(--accent)}
+.dpick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+
 /* Calorie */
 .kcal-hero{display:flex;flex-direction:column;gap:12px}
 .kbar{height:12px;border-radius:99px;background:var(--surface-2);overflow:hidden;display:flex}
@@ -518,10 +528,20 @@ function notifyDone(h){
 }
 
 /* ---- Water ---- */
-function todayWater(){var k=dkey(Date.now());var a=S.water[k];return Array.isArray(a)?a:[]}
+var selDay=dkey(Date.now());
+function isToday(){return selDay===dkey(Date.now())}
+function dayTime(k){if(k===dkey(Date.now()))return Date.now();var n=new Date(),d=new Date(k+'T00:00');d.setHours(n.getHours(),n.getMinutes(),n.getSeconds());return d.getTime()}
+function selLabel(){return dayLabel(new Date(selDay+'T12:00').getTime())}
+function dayBar(){var today=dkey(Date.now());
+  return '<div class="daybar"><button class="icon-btn" data-dshift="-1" aria-label="Giorno precedente"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>'+
+  '<label class="dpick'+(isToday()?'':' past')+'"><span class="tiny">'+(isToday()?'Stai registrando':'Stai modificando')+'</span><b>'+selLabel()+' \u25BE</b><input type="date" id="dpick" max="'+today+'" value="'+selDay+'" aria-label="Scegli il giorno"></label>'+
+  '<button class="icon-btn" data-dshift="1" aria-label="Giorno successivo"'+(isToday()?' disabled':'')+'><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></div>'+
+  (isToday()?'':'<button class="btn btn-soft btn-sm" data-dshift="0" style="align-self:center">Torna a oggi</button>')}
+function dayWater(k){var a=S.water[k];return Array.isArray(a)?a:[]}
+function todayWater(){return dayWater(dkey(Date.now()))}
 function sum(a){return a.reduce(function(s,x){return s+x.ml},0)}
-function waterPlan(){
-  var w=lastWeight(),k=dkey(Date.now()),sport=calItems(k).filter(function(x){return x.kind==='sport'}).reduce(function(a,x){return a+x.kcal},0);
+function waterPlan(dayK){
+  var w=lastWeight(),k=arguments[0]||dkey(Date.now()),sport=calItems(k).filter(function(x){return x.kind==='sport'}).reduce(function(a,x){return a+x.kcal},0);
   if(S.settings.waterAuto!==false&&w){var base=Math.round(w*33/100)*100,extra=Math.round(sport/100)*100;
     return {goal:base+extra,auto:true,base:base,extra:extra,w:w,sport:sport}}
   return {goal:+S.settings.waterGoal||2000,auto:false,needW:S.settings.waterAuto!==false&&!w};
@@ -530,14 +550,14 @@ function glassesRow(tot,goal,gl){var n=Math.min(16,Math.ceil(goal/gl)),f=tot/gl,
   for(var i=0;i<n;i++){var fr=Math.max(0,Math.min(1,f-i));h+='<span class="gls" aria-hidden="true"><i style="height:'+(fr*100)+'%"></i></span>'}
   return '<div class="gls-row" title="'+Math.floor(f)+' di '+Math.ceil(goal/gl)+' bicchieri">'+h+'</div>'}
 function vWater(){
-  var WP=waterPlan(),g=WP.goal,items=todayWater(),tot=sum(items),pct=Math.min(tot/g,1),gl=+S.settings.glass||250;
+  var WP=waterPlan(selDay),g=WP.goal,items=dayWater(selDay),tot=sum(items),pct=Math.min(tot/g,1),gl=+S.settings.glass||250;
   var days=[];for(var i=6;i>=0;i--){var t=Date.now()-i*864e5,k=dkey(t);days.push({k:k,t:t,ml:sum(Array.isArray(S.water[k])?S.water[k]:[])})}
   var max=Math.max(g*1.15,Math.max.apply(null,days.map(function(d){return d.ml})));
   var bars=days.map(function(d,i){return '<div class="bar'+(d.ml<g?' under':'')+(i===6?' today':'')+'" title="'+L(d.ml)+' L"><i style="height:'+Math.max(2,d.ml/max*96)+'px"></i><span>'+DOW[new Date(d.t).getDay()].slice(0,1).toUpperCase()+'</span></div>'}).join('');
   var avg=Math.round(days.reduce(function(s,d){return s+d.ml},0)/7),hit=days.filter(function(d){return d.ml>=g}).length;
-  return header('Idratazione','Acqua')+
+  return header('Idratazione','Acqua')+dayBar()+
   '<div class="card"><div class="glass-wrap"><div class="glass" aria-hidden="true"><div class="fill" style="height:'+(pct*100)+'%"><svg class="wave" viewBox="0 0 240 12" preserveAspectRatio="none"><path d="M0 6 Q15 0 30 6 T60 6 T90 6 T120 6 T150 6 T180 6 T210 6 T240 6 V12 H0z"/></svg></div></div>'+
-  '<div style="min-width:0;flex:1"><div class="eyebrow" style="color:var(--water)">Da bere oggi</div><div class="big num" style="font-size:52px">'+L(g)+'<span style="font-size:22px;color:var(--fg-2)"> L</span></div>'+
+  '<div style="min-width:0;flex:1"><div class="eyebrow" style="color:var(--water)">'+(isToday()?'Da bere oggi':'Da bere \u00b7 '+selLabel().toLowerCase())+'</div><div class="big num" style="font-size:52px">'+L(g)+'<span style="font-size:22px;color:var(--fg-2)"> L</span></div>'+
   '<div class="small num" style="margin-top:6px">Bevuti <b>'+L(tot)+' L</b> · '+Math.round(tot/g*100)+'%</div>'+
   '<div class="small" style="margin-top:4px;font-weight:700;color:'+(tot>=g?'var(--good)':'var(--water)')+'">'+(tot>=g?'Obiettivo raggiunto':'Mancano '+L(g-tot)+' L, circa '+Math.ceil((g-tot)/gl)+' bicchieri')+'</div></div></div>'+
   glassesRow(tot,g,gl)+
@@ -550,20 +570,21 @@ function vWater(){
   '<form class="field" id="water-form"><input id="water-custom" type="number" inputmode="numeric" min="1" max="3000" placeholder="Altra quantità" aria-label="Quantità personalizzata in ml"><span class="unit">ml</span><button class="btn btn-soft btn-sm" type="submit">Aggiungi</button></form>'+
   '<div class="card"><div class="card-h"><h2>Ultimi 7 giorni</h2><span class="tiny muted num">media '+L(avg)+' L · '+hit+'/7 a obiettivo</span></div>'+
   '<div class="bars"><div class="goal-line" style="bottom:'+(g/max*96+17)+'px" title="Obiettivo"></div>'+bars+'</div></div>'+
-  '<div class="card"><div class="card-h"><h2>Registro di oggi</h2></div><div class="list">'+
+  '<div class="card"><div class="card-h"><h2>'+(isToday()?'Registro di oggi':'Registro \u00b7 '+selLabel().toLowerCase())+'</h2></div><div class="list">'+
   (items.length?items.slice().reverse().map(function(x,i){return '<div class="li"><span style="color:var(--water)">'+ICON.drop.replace('<svg','<svg width="20" height="20" style="stroke:currentColor;fill:none;stroke-width:2"')+'</span><div class="grow num"><b>'+x.ml+' ml</b></div><span class="muted small num">'+clock(x.t)+'</span><button class="del" data-delwater="'+(items.length-1-i)+'" aria-label="Elimina">'+ICON.trash+'</button></div>'}).join(''):'<div class="empty">Nessun bicchiere registrato oggi. Tocca un pulsante qui sopra per aggiungerne uno.</div>')+
   '</div></div>';
 }
-function addWater(ml){ml=Math.round(+ml);if(!(ml>0))return;var k=dkey(Date.now());if(!Array.isArray(S.water[k]))S.water[k]=[];var before=sum(S.water[k]);S.water[k].push({t:Date.now(),ml:ml});save();haptic();
-  var g=waterPlan().goal;toast(before<g&&before+ml>=g?'💧 Obiettivo giornaliero raggiunto!':'+'+ml+' ml');render()}
+function addWater(ml,k){ml=Math.round(+ml);if(!(ml>0))return;k=k||dkey(Date.now());if(!Array.isArray(S.water[k]))S.water[k]=[];var before=sum(S.water[k]);S.water[k].push({t:dayTime(k),ml:ml});save();haptic();
+  var g=waterPlan(k).goal;toast(before<g&&before+ml>=g?'💧 Obiettivo giornaliero raggiunto!':'+'+ml+' ml');render()}
 
 /* ---- Weight ---- */
 function sortedW(){return S.weights.slice().sort(function(a,b){return a.d<b.d?-1:1})}
 function bmiCat(b){if(b<18.5)return ['Sottopeso','#5AA9F0'];if(b<25)return ['Normopeso','#3DBE7A'];if(b<30)return ['Sovrappeso','#F2B33D'];return ['Obesità','#E5584D']}
 function vWeight(){
   var w=sortedW(),last=w[w.length-1],first=w[0],h=+S.settings.height,goal=+S.settings.goalWeight;
-  var html=header('Corpo','Peso')+
-  '<form class="card" id="w-form"><div class="card-h"><h2>Pesata di oggi</h2><span class="tiny muted">'+dayLabel(Date.now())+'</span></div>'+
+  var selW=S.weights.filter(function(x){return x.d===selDay})[0];
+  var html=header('Corpo','Peso')+dayBar()+
+  '<form class="card" id="w-form"><div class="card-h"><h2>'+(isToday()?'Pesata di oggi':'Pesata \u00b7 '+selLabel().toLowerCase())+'</h2><span class="tiny muted">'+(selW?'gi\u00e0 registrata: '+kg(selW.kg)+' kg':'')+'</span></div>'+
   '<div class="field"><input id="w-in" type="number" inputmode="decimal" step="0.1" min="20" max="350" placeholder="'+(last?kg(last.kg).replace(',','.'):'72.5')+'" aria-label="Peso in kg"><span class="unit">kg</span><button class="btn btn-primary btn-sm" type="submit" style="background:var(--weight);box-shadow:none">Salva</button></div></form>';
   if(last){
     var delta=w.length>1?last.kg-first.kg:0;
@@ -712,14 +733,14 @@ function energy(){var s=S.settings,w=lastWeight(),h=+s.height,a=+s.age,miss=[];
   var target=Math.max(floor,tdee-def);
   return {bmr:Math.round(bmr),tdee:Math.round(tdee),def:def,target:Math.round(target/10)*10,floored:tdee-def<floor,floor:floor};
 }
-function addCal(kind,name,kcal){var k=dkey(Date.now()),a=calItems(k);a.push({t:Date.now(),kind:kind,name:name||'',kcal:kcal});S.cal[k]=a;save();haptic();
+function addCal(kind,name,kcal){var k=selDay,a=calItems(k);a.push({t:dayTime(k),kind:kind,name:name||'',kcal:kcal});S.cal[k]=a;save();haptic();
   toast((kind==='food'?'+':'−')+kcal+' kcal'+(kind==='sport'?' bruciate':''));render()}
 function fmtK(n){return Math.round(n).toLocaleString('it-IT')}
 function vCal(){
-  var E=energy(),items=calItems(dkey(Date.now()));
+  var E=energy(),items=calItems(selDay);
   var food=items.filter(function(x){return x.kind==='food'}).reduce(function(s,x){return s+x.kcal},0);
   var sport=items.filter(function(x){return x.kind==='sport'}).reduce(function(s,x){return s+x.kcal},0);
-  var html=header('Energia','Calorie');
+  var html=header('Energia','Calorie')+dayBar();
   if(E.miss){
     html+='<div class="card"><h2>Calcola la tua soglia</h2><p class="muted small" style="margin:6px 0 12px">Per sapere quante calorie puoi mangiare per dimagrire mi servono: <b>'+E.miss.join(', ')+'</b>.</p><div class="row" style="flex-wrap:wrap">'+
       (E.miss.indexOf('peso')>=0?'<button class="btn btn-soft btn-sm" data-tab="weight">Registra il peso</button>':'')+
@@ -727,7 +748,7 @@ function vCal(){
   }
   var budget=E.miss?0:E.target+sport,left=budget-food,pct=budget?Math.min(food/budget,1):0;
   if(!E.miss){
-    html+='<div class="card kcal-hero"><div><div class="eyebrow">'+(left>=0?'Puoi ancora mangiare':'Sei oltre di')+'</div><div class="big num" style="color:'+(left>=0?'var(--fg)':'#E5484D')+'">'+fmtK(Math.abs(left))+'<span style="font-size:20px;color:var(--fg-2)"> kcal</span></div></div>'+
+    html+='<div class="card kcal-hero"><div><div class="eyebrow">'+(left>=0?(isToday()?'Puoi ancora mangiare':'Margine rimasto \u00b7 '+selLabel().toLowerCase()):'Oltre la soglia di')+'</div><div class="big num" style="color:'+(left>=0?'var(--fg)':'#E5484D')+'">'+fmtK(Math.abs(left))+'<span style="font-size:20px;color:var(--fg-2)"> kcal</span></div></div>'+
       '<div class="kbar"><i class="'+(left<0?'over':'')+'" style="width:'+(pct*100)+'%"></i></div>'+
       '<div class="kcols"><div><span>Obiettivo</span><b>'+fmtK(E.target)+'</b></div><div><span>Mangiate</span><b>'+fmtK(food)+'</b></div><div><span>Sport</span><b style="color:var(--good)">+'+fmtK(sport)+'</b></div></div></div>';
   }
@@ -736,7 +757,7 @@ function vCal(){
     '<button class="btn btn-dark" type="submit" style="padding:13px">Aggiungi al diario</button>'+
     '<div class="chips" style="margin-top:2px">'+SPORTS.map(function(x){return '<button type="button" class="chip" data-sportq="'+x[0]+'" data-kc="'+x[1]+'"><b style="font-size:14px">'+x[0]+'</b><span>−'+x[1]+' kcal</span></button>'}).join('')+'</div>'+
     '<p class="note" style="padding:0">Gli sport rapidi sono stime per circa 75 kg. Se hai l’orologio o l’app Salute, inserisci il valore che ti indica.</p></form>';
-  html+='<div class="card"><div class="card-h"><h2>Diario di oggi</h2><span class="tiny muted num">'+fmtK(food)+' − '+fmtK(sport)+' = '+fmtK(food-sport)+' kcal</span></div><div class="list">'+
+  html+='<div class="card"><div class="card-h"><h2>'+(isToday()?'Diario di oggi':'Diario \u00b7 '+selLabel().toLowerCase())+'</h2><span class="tiny muted num">'+fmtK(food)+' − '+fmtK(sport)+' = '+fmtK(food-sport)+' kcal</span></div><div class="list">'+
     (items.length?items.slice().reverse().map(function(x,i){var sp=x.kind==='sport';
       return '<div class="li"><span class="kdot '+(sp?'sport':'food')+'"><svg viewBox="0 0 24 24">'+(sp?'<path d="M13 4a1.5 1.5 0 1 0 0 .1M7 21l3-6 3 2v4M10 15l1-5 4 2 3-1M8 10l3-1"/>':'<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 1-3 4-3 7h3v11"/>')+'</svg></span><div class="grow"><b>'+(x.name?esc(x.name):(sp?'Attività sportiva':'Pasto'))+'</b><div class="tiny muted num">'+clock(x.t)+'</div></div><b class="num" style="color:'+(sp?'var(--good)':'var(--fg)')+'">'+(sp?'−':'')+fmtK(x.kcal)+'</b><button class="del" data-delk="'+(items.length-1-i)+'" aria-label="Elimina">'+ICON.trash+'</button></div>'}).join(''):'<div class="empty">Nessuna voce oggi. Aggiungi un pasto o un’attività qui sopra.</div>')+'</div></div>';
   if(!E.miss){
@@ -788,6 +809,7 @@ function closeSettings(){var sc=$('#scrim'),sh=$('#sheet');sc.classList.remove('
 document.addEventListener('change',function(e){
   var id=e.target.id,v=e.target.value,s=S.settings;
   if(id==='s-height'){s.height=v?Math.round(+v):'';save()}
+  else if(id==='dpick'){if(v&&v<=dkey(Date.now())){selDay=v;render()}return}
   else if(id==='s-age'){s.age=v?Math.round(+v):'';save()}
   else if(id==='s-sex'){s.sex=v;save()}
   else if(id==='s-act'){s.activity=+v||1.2;save()}
@@ -814,19 +836,20 @@ document.addEventListener('click',function(e){
   if(b.dataset.day){openFastSheet(b.dataset.day);return}
   if(b.dataset.kind){calKind=b.dataset.kind;document.querySelectorAll('[data-kind]').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.kind===calKind)});var ni=$('#k-name');if(ni)ni.placeholder=calKind==='food'?'Cosa hai mangiato (facoltativo)':'Attivit\u00e0, es. corsa 30 min';return}
   if(b.dataset.def){S.settings.deficit=+b.dataset.def;save();render();return}
-  if(b.dataset.delk){if(!armed(b))return;var ka=calItems(dkey(Date.now()));ka.splice(+b.dataset.delk,1);S.cal[dkey(Date.now())]=ka;save();render();return}
+  if(b.dataset.delk){if(!armed(b))return;var ka=calItems(selDay);ka.splice(+b.dataset.delk,1);S.cal[selDay]=ka;save();render();return}
   if(b.dataset.sportq){addCal('sport',b.dataset.sportq,+b.dataset.kc);return}
   if(b.dataset.proto){S.settings.protocol=b.dataset.proto;if(S.current)changePlan(b.dataset.proto);else{save();render()}return}
-  if(b.dataset.water){addWater(b.dataset.water);return}
+  if(b.dataset.water){addWater(b.dataset.water,tab==='water'?selDay:null);return}
+  if(b.dataset.dshift!=null){var dd=+b.dataset.dshift;if(dd===0)selDay=dkey(Date.now());else{var nt=new Date(selDay+'T12:00').getTime()+dd*864e5;if(dkey(nt)<=dkey(Date.now()))selDay=dkey(nt)}render();return}
   if(b.dataset.range){weightRange=b.dataset.range;render();return}
-  if(b.dataset.delwater!=null){if(!armed(b))return;var a=todayWater();a.splice(+b.dataset.delwater,1);S.water[dkey(Date.now())]=a;save();render();return}
+  if(b.dataset.delwater!=null){if(!armed(b))return;var a=dayWater(selDay);a.splice(+b.dataset.delwater,1);S.water[selDay]=a;save();render();return}
   if(b.dataset.delw){if(!armed(b))return;S.weights=S.weights.filter(function(x){return x.d!==b.dataset.delw});save();render();return}
   if(b.dataset.delf){if(!armed(b))return;S.fasts=S.fasts.filter(function(x){return String(x.start)!==b.dataset.delf});save();render();return}
   var act=b.dataset.act;
   if(act==='start')startFast(planned);
   else if(act==='end'){if(!armed(b,'Tocca di nuovo per terminare'))return;endFast()}
   else if(act==='cust'){S.settings.custom=Math.max(1,Math.min(72,protoHours('custom')+ +b.dataset.d));if(S.current&&S.current.protocol==='custom')changePlan('custom',true);else{save();render()}}
-  else if(act==='undo-water'){var a2=todayWater();if(a2.length){var r=a2.pop();S.water[dkey(Date.now())]=a2;save();toast('Rimossi '+r.ml+' ml');render()}}
+  else if(act==='undo-water'){var a2=dayWater(selDay);if(a2.length){var r=a2.pop();S.water[selDay]=a2;save();toast('Rimossi '+r.ml+' ml');render()}}
   else if(act==='settings')openSettings();
   else if(act==='addfast')openFastSheet(dkey(Date.now()));
   else if(act==='close')closeSettings();
@@ -840,9 +863,9 @@ $('#scrim').addEventListener('click',closeSettings);
 document.addEventListener('submit',function(e){e.preventDefault();
   if(e.target.id==='fast-form'){saveFast();return}
   if(e.target.id==='k-form'){var kv=Math.round(+$('#k-kcal').value);if(!(kv>0&&kv<=5000)){toast('Inserisci le calorie, tra 1 e 5000');return}addCal(calKind,$('#k-name').value.trim(),kv);return}
-  if(e.target.id==='water-form'){var v=+$('#water-custom').value;if(v>0&&v<=3000)addWater(v);else toast('Inserisci una quantità tra 1 e 3000 ml')}
+  if(e.target.id==='water-form'){var v=+$('#water-custom').value;if(v>0&&v<=3000)addWater(v,selDay);else toast('Inserisci una quantità tra 1 e 3000 ml')}
   if(e.target.id==='w-form'){var x=parseFloat(String($('#w-in').value).replace(',','.'));if(!(x>=20&&x<=350)){toast('Inserisci un peso valido in kg');return}
-    var k=dkey(Date.now());S.weights=S.weights.filter(function(w){return w.d!==k});S.weights.push({d:k,kg:Math.round(x*10)/10});save();haptic();toast('Peso salvato: '+kg(x)+' kg');render()}
+    var k=selDay;S.weights=S.weights.filter(function(w){return w.d!==k});S.weights.push({d:k,kg:Math.round(x*10)/10});save();haptic();toast('Peso salvato'+(isToday()?'':' per '+selLabel().toLowerCase())+': '+kg(x)+' kg');render()}
 });
 setInterval(function(){tick(false)},1000);
 /* Hide the tab bar while the keyboard is open, so iOS can't leave it floating mid-screen */
