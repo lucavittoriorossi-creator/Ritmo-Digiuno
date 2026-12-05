@@ -95,6 +95,7 @@ h2{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0}
 .time-box{background:var(--surface);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);position:relative;border:0;text-align:left;cursor:pointer;width:100%}
 .time-box .tiny{color:var(--fg-2);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
 .time-box b{display:block;font-size:17px;margin-top:2px}
+.time-box.edit{box-shadow:inset 0 0 0 1.5px var(--line),var(--shadow)}
 .time-box input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 
 .btn{border:0;border-radius:16px;padding:16px;font-size:17px;font-weight:700;cursor:pointer;width:100%;transition:transform .15s,background .2s}
@@ -408,6 +409,12 @@ function vTimer(){
       '<div class="time-box" style="cursor:default"><span class="tiny">Obiettivo</span><b class="num" id="t-end">'+dayLabel(cur.start+cur.target*H)+', '+clock(cur.start+cur.target*H)+'</b></div></div>'+
       '<button class="btn btn-dark" id="end-btn" data-act="end">Termina digiuno</button>';
   }else{
+    var lf=S.fasts[S.fasts.length-1];
+    if(lf&&Date.now()-lf.end<36*H){
+      html+='<div class="times"><label class="time-box edit"><span class="tiny">Pasti iniziati ✎</span><b class="num">'+dayLabel(lf.end)+', '+clock(lf.end)+'</b><input type="datetime-local" id="in-eat" value="'+localInput(lf.end)+'" aria-label="Modifica inizio della finestra pasti"></label>'+
+        '<label class="time-box edit"><span class="tiny">Digiuno iniziato ✎</span><b class="num">'+dayLabel(lf.start)+', '+clock(lf.start)+'</b><input type="datetime-local" id="in-laststart" value="'+localInput(lf.start)+'" aria-label="Modifica inizio dell\u2019ultimo digiuno"></label></div>'+
+        '<p class="note" style="margin-top:-6px">Ultimo digiuno: '+fmtHM(lf.end-lf.start)+'. Tocca un orario per correggerlo: la finestra pasti parte da quando hai finito il digiuno.</p>';
+    }
     html+='<div class="times"><label class="time-box"><span class="tiny">Inizia alle ✎</span><b class="num" id="t-start">Adesso</b><input type="datetime-local" id="in-plan" aria-label="Scegli orario di inizio"></label>'+
       '<div class="time-box" style="cursor:default"><span class="tiny">Fine prevista</span><b class="num" id="t-end">'+dayLabel(Date.now()+target*H)+', '+clock(Date.now()+target*H)+'</b></div></div>'+
       '<button class="btn btn-primary" data-act="start">Inizia digiuno '+(target)+'h</button>';
@@ -825,7 +832,14 @@ document.addEventListener('change',function(e){
       Notification.requestPermission().then(function(p){s.notify=p==='granted';e.target.checked=s.notify;save();scheduleNotify();toast(s.notify?'Avvisi attivati':'Permesso negato in Impostazioni iPhone')}).catch(function(){e.target.checked=false});
     }else{s.notify=false;save()}
   }
-  else if(id==='in-start'&&S.current){var t=new Date(v).getTime();if(t&&t<=Date.now()){S.current.start=t;S.current.notified=false;save();render();scheduleNotify();toast('Inizio aggiornato')}else toast('Scegli un orario nel passato')}
+  else if(id==='in-eat'||id==='in-laststart'){var lf=S.fasts[S.fasts.length-1],tv=new Date(v).getTime();if(!lf||!tv)return;
+    var prev=S.fasts[S.fasts.length-2],ns=id==='in-laststart'?tv:lf.start,ne=id==='in-eat'?tv:lf.end;
+    if(ne>Date.now())return toast('Scegli un orario nel passato');
+    if(ne-ns<H)return toast('Il digiuno deve durare almeno 1 ora');
+    if(ne-ns>96*H)return toast('Durata massima 96 ore');
+    if(prev&&ns<prev.end)return toast('Si sovrappone al digiuno precedente');
+    lf.start=ns;lf.end=ne;save();render();toast(id==='in-eat'?'Finestra pasti dalle '+clock(ne):'Inizio digiuno aggiornato')}
+  else if(id==='in-start'&&S.current){var t=new Date(v).getTime();var lf2=S.fasts[S.fasts.length-1];if(t&&lf2&&t<lf2.end){toast('Prima di questo orario stavi mangiando: scegli dopo le '+clock(lf2.end));render();return}if(t&&t<=Date.now()){S.current.start=t;S.current.notified=false;save();render();scheduleNotify();toast('Inizio aggiornato')}else toast('Scegli un orario nel passato')}
   else if(id==='in-plan'){var t2=new Date(v).getTime();if(t2&&t2<=Date.now()){planned=t2;$('#t-start').textContent=dayLabel(t2)+', '+clock(t2);var tg=protoHours(S.settings.protocol);$('#t-end').textContent=dayLabel(t2+tg*H)+', '+clock(t2+tg*H)}else{planned=null;toast('Scegli un orario nel passato');$('#t-start').textContent='Adesso'}}
 });
 
