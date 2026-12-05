@@ -379,6 +379,7 @@ function render(){
   document.querySelectorAll('.tab').forEach(function(b){b.setAttribute('aria-selected',b.dataset.tab===tab)});
   var a=$('#app');
   a.innerHTML=({timer:vTimer,cal:vCal,water:vWater,weight:vWeight,history:vHistory}[tab]||vTimer)();
+  document.body.classList.remove('typing');
   if(tab==='timer'){heroKey='';tick(true)}
   if(tab==='weight')drawWeight();
 }
@@ -883,7 +884,9 @@ document.addEventListener('submit',function(e){e.preventDefault();
 });
 setInterval(function(){tick(false)},1000);
 /* Hide the tab bar while the keyboard is open, so iOS can't leave it floating mid-screen */
-function isTyping(el){return el&&(el.tagName==='TEXTAREA'||el.tagName==='SELECT'||(el.tagName==='INPUT'&&!/^(checkbox|radio|button|submit)$/.test(el.type)))}
+function isTyping(el){return !!(el&&el.isConnected&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&/^(text|number|search|email|tel|url|password)$/.test(el.type))))}
+function syncTyping(){if(!isTyping(document.activeElement))document.body.classList.remove('typing')}
+setInterval(syncTyping,700);document.addEventListener('touchstart',function(e){if(!isTyping(e.target))setTimeout(syncTyping,300)},{passive:true});
 document.addEventListener('focusin',function(e){if(isTyping(e.target))document.body.classList.add('typing')});
 document.addEventListener('focusout',function(){setTimeout(function(){if(!isTyping(document.activeElement)){document.body.classList.remove('typing');window.scrollTo(0,0)}},50)});
 document.addEventListener('visibilitychange',function(){if(!document.hidden){load();render()}});
