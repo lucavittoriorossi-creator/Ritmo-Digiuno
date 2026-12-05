@@ -77,7 +77,11 @@ h2{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0}
 /* Ring */
 .ring-wrap{position:relative;width:min(78vw,320px);aspect-ratio:1;max-width:100%;margin:6px auto 0}
 .ring-wrap svg{width:100%;height:100%;overflow:visible}
-.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;padding:18%}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;padding:14%}
+.ring-eat{display:flex;flex-direction:column;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);min-width:62%}
+.ring-eat span{font-size:11px;font-weight:700;color:var(--fg-2);text-transform:uppercase;letter-spacing:.06em}
+.ring-eat b{font-size:22px;font-weight:800;font-family:var(--font-round);font-variant-numeric:tabular-nums;color:var(--accent);line-height:1.15}
+.ring-eat b small{font-size:13px;font-weight:700;color:var(--fg-2)}
 .ring-label{font-size:13px;font-weight:600;color:var(--fg-2);text-transform:uppercase;letter-spacing:.06em}
 .ring-time{font-size:clamp(40px,12vw,52px);font-weight:700;letter-spacing:-.02em;line-height:1}
 .ring-sub{font-size:14px;color:var(--fg-2)}
@@ -269,6 +273,7 @@ textarea{width:100%;min-height:90px;border:0;border-radius:12px;background:var(-
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .note{font-size:12px;color:var(--fg-3);line-height:1.45;padding:0 4px}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:380px){#rp{display:none}}
 @media (max-width:360px){h1{font-size:30px}.quick{grid-template-columns:repeat(2,1fr)}}
 </style>
 
@@ -371,14 +376,14 @@ function render(){
 var R=130,C=2*Math.PI*R;
 function vTimer(){
   var cur=S.current,pid=cur?cur.protocol:S.settings.protocol;
-  var chips=PROTOCOLS.map(function(p){var h=p.h||protoHours('custom');return '<button class="chip" data-proto="'+p.id+'" aria-pressed="'+(pid===p.id)+'"'+(cur?' disabled':'')+'><b>'+(p.id==='custom'?h+'h':p.name)+'</b><span>'+p.d+'</span></button>'}).join('');
+  var chips=PROTOCOLS.map(function(p){var h=p.h||protoHours('custom');return '<button class="chip" data-proto="'+p.id+'" aria-pressed="'+(pid===p.id)+'"><b>'+(p.id==='custom'?h+'h':p.name)+'</b><span>'+p.d+'</span></button>'}).join('');
   var target=cur?cur.target:protoHours(S.settings.protocol);
   var ticks=PHASES.filter(function(p){return p.from>0&&p.from<target}).map(function(p){var a=(p.from/target)*2*Math.PI-Math.PI/2;
     return '<circle cx="'+(160+Math.cos(a)*R).toFixed(1)+'" cy="'+(160+Math.sin(a)*R).toFixed(1)+'" r="2.6" fill="var(--bg)" opacity=".9"/>'}).join('');
   var last=S.fasts[S.fasts.length-1];
   var html=header(cur?'In corso':'Pronto a iniziare','Digiuno')+
   '<div class="chips" role="group" aria-label="Protocollo">'+chips+'</div>'+
-  (S.settings.protocol==='custom'&&!cur?'<div class="card row" style="justify-content:space-between"><span>Durata del digiuno</span><div class="stepper"><button data-act="cust" data-d="-1" aria-label="Meno un’ora">−</button><b class="num" style="min-width:42px;text-align:center">'+protoHours('custom')+'h</b><button data-act="cust" data-d="1" aria-label="Un’ora in più">+</button></div></div>':'')+
+  (pid==='custom'?'<div class="card row" style="justify-content:space-between"><span>Durata del digiuno</span><div class="stepper"><button data-act="cust" data-d="-1" aria-label="Meno un’ora">−</button><b class="num" style="min-width:42px;text-align:center">'+protoHours('custom')+'h</b><button data-act="cust" data-d="1" aria-label="Un’ora in più">+</button></div></div>':'')+
   '<div class="ring-wrap'+(cur?' running':'')+'" id="ring"><svg viewBox="0 0 320 320" aria-hidden="true"><defs>'+
     '<linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent-2)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient>'+
     '<filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="10"/></filter></defs>'+
@@ -386,7 +391,7 @@ function vTimer(){
     '<circle class="glow prog" id="glow" cx="160" cy="160" r="'+R+'" fill="none" stroke="url(#g1)" stroke-width="22" stroke-linecap="round" transform="rotate(-90 160 160)" stroke-dasharray="'+C+'" stroke-dashoffset="'+C+'" filter="url(#blur)" opacity="0"/>'+
     '<circle class="prog" id="prog" cx="160" cy="160" r="'+R+'" fill="none" stroke="url(#g1)" stroke-width="22" stroke-linecap="round" transform="rotate(-90 160 160)" stroke-dasharray="'+C+'" stroke-dashoffset="'+C+'"/>'+
     ticks+'<circle id="knob" r="7" fill="#fff" stroke="var(--accent)" stroke-width="3" cx="160" cy="30" opacity="0"/></svg>'+
-    '<div class="ring-center"><div class="ring-label" id="rl"></div><div class="ring-time num" id="rt">00:00:00</div><div class="ring-sub num" id="rs"></div><div id="rp"></div></div></div>'+
+    '<div class="ring-center"><div class="ring-label" id="rl"></div><div class="ring-time num" id="rt">00:00:00</div><div class="ring-sub num" id="rs"></div><div class="ring-eat" id="re"></div><div id="rp"></div></div></div>'+
   '<div class="card phase-hero" id="phase-hero"></div>';
   if(cur){
     html+='<div class="times"><label class="time-box"><span class="tiny">Inizio ✎</span><b class="num" id="t-start">'+dayLabel(cur.start)+', '+clock(cur.start)+'</b><input type="datetime-local" id="in-start" value="'+localInput(cur.start)+'" aria-label="Modifica orario di inizio"></label>'+
@@ -404,6 +409,8 @@ function vTimer(){
   return html;
 }
 var planned=null;
+function eatHTML(label,t,col){var d=dkey(t)===dkey(Date.now())?'':' <small>'+dayLabel(t).toLowerCase()+'</small>';
+  return '<span>'+label+'</span><b'+(col?' style="color:'+col+'"':'')+'>'+clock(t)+d+'</b>'}
 function tick(full){
   if(tab!=='timer')return;
   var cur=S.current,now=Date.now(),rt=$('#rt');if(!rt)return;
@@ -414,6 +421,7 @@ function tick(full){
     $('#rl').textContent=done?'Obiettivo raggiunto':'Trascorso';
     rt.textContent=fmtHMS(el);
     $('#rs').textContent=done?'+'+fmtHM(el-target*H)+' oltre l’obiettivo':'mancano '+fmtHM(target*H-el)+' · '+Math.floor(frac*100)+'%';
+    $('#re').innerHTML=done?'<span>Puoi mangiare</span><b style="color:var(--good)">Adesso</b>':eatHTML('Potrai mangiare alle',cur.start+target*H);
     var ph=phaseAt(el/H);
     $('#rp').innerHTML='<span class="phase-pill"><i style="background:'+ph.c+'"></i>'+ph.short+'</span>';
     var f=Math.min(frac,1),off=C*(1-f);
@@ -429,13 +437,15 @@ function tick(full){
       var eat=24-Math.min(target,24),win=eat*H,since=now-last.end;
       $('#rl').textContent='Finestra alimentare';
       rt.textContent=fmtHMS(since);
-      $('#rs').textContent=target<24?(since<win?'prossimo digiuno alle '+clock(last.end+win):'puoi iniziare quando vuoi'):'ultimo digiuno: '+fmtHM(last.end-last.start);
+      $('#rs').textContent=target<24?(since<win?'mancano '+fmtHM(win-since):'puoi iniziare quando vuoi'):'ultimo digiuno: '+fmtHM(last.end-last.start);
+      $('#re').innerHTML=target<24&&since<win?eatHTML('Smetti di mangiare alle',last.end+win,'var(--water)'):'<span>Se inizi adesso mangi alle</span><b>'+clock(now+target*H)+'</b>';
       var ff=target<24?Math.min(since/win,1):0;
       prog.setAttribute('stroke','var(--water)');prog.style.strokeDashoffset=C*(1-ff);glow.setAttribute('opacity','0');
       var a2=ff*2*Math.PI-Math.PI/2;knob.setAttribute('cx',160+Math.cos(a2)*R);knob.setAttribute('cy',160+Math.sin(a2)*R);knob.setAttribute('opacity',ff>0.003?'1':'0');knob.setAttribute('stroke','var(--water)');
     }else{
       $('#rl').textContent='Protocollo '+(S.settings.protocol==='custom'?target+'h':S.settings.protocol);
       rt.textContent=pad(target)+':00:00';
+      var st0=planned||now;$('#re').innerHTML=eatHTML(planned?'Mangerai alle':'Se inizi adesso mangi alle',st0+target*H);
       $('#rs').textContent='digiuno · '+(target<24?(24-target)+'h per mangiare':'digiuno lungo');
       prog.style.strokeDashoffset=C;knob.setAttribute('opacity','0');glow.setAttribute('opacity','0');
     }
@@ -497,6 +507,9 @@ function endFast(){
 
 /* ---- notifications (best effort) ---- */
 var nTimer;
+function changePlan(pid,quiet){var c=S.current,old=c.target,nt=protoHours(pid);c.protocol=pid;c.target=nt;
+  if(Date.now()<c.start+nt*H)c.notified=false;save();render();scheduleNotify();haptic();
+  if(!quiet||old!==nt)toast('Piano '+(pid==='custom'?nt+'h':pid)+' · mangi alle '+clock(c.start+nt*H)+(dkey(c.start+nt*H)!==dkey(Date.now())?' di '+dayLabel(c.start+nt*H).toLowerCase():''))}
 function scheduleNotify(){clearTimeout(nTimer);var c=S.current;if(!c||!S.settings.notify)return;var ms=c.start+c.target*H-Date.now();if(ms>0&&ms<2147483000)nTimer=setTimeout(function(){tick(true)},ms+500)}
 function notifyDone(h){
   if(!S.settings.notify||!('Notification' in window)||Notification.permission!=='granted')return;
@@ -803,7 +816,7 @@ document.addEventListener('click',function(e){
   if(b.dataset.def){S.settings.deficit=+b.dataset.def;save();render();return}
   if(b.dataset.delk){if(!armed(b))return;var ka=calItems(dkey(Date.now()));ka.splice(+b.dataset.delk,1);S.cal[dkey(Date.now())]=ka;save();render();return}
   if(b.dataset.sportq){addCal('sport',b.dataset.sportq,+b.dataset.kc);return}
-  if(b.dataset.proto&&!S.current){S.settings.protocol=b.dataset.proto;save();render();return}
+  if(b.dataset.proto){S.settings.protocol=b.dataset.proto;if(S.current)changePlan(b.dataset.proto);else{save();render()}return}
   if(b.dataset.water){addWater(b.dataset.water);return}
   if(b.dataset.range){weightRange=b.dataset.range;render();return}
   if(b.dataset.delwater!=null){if(!armed(b))return;var a=todayWater();a.splice(+b.dataset.delwater,1);S.water[dkey(Date.now())]=a;save();render();return}
@@ -812,7 +825,7 @@ document.addEventListener('click',function(e){
   var act=b.dataset.act;
   if(act==='start')startFast(planned);
   else if(act==='end'){if(!armed(b,'Tocca di nuovo per terminare'))return;endFast()}
-  else if(act==='cust'){S.settings.custom=Math.max(1,Math.min(72,protoHours('custom')+ +b.dataset.d));save();render()}
+  else if(act==='cust'){S.settings.custom=Math.max(1,Math.min(72,protoHours('custom')+ +b.dataset.d));if(S.current&&S.current.protocol==='custom')changePlan('custom',true);else{save();render()}}
   else if(act==='undo-water'){var a2=todayWater();if(a2.length){var r=a2.pop();S.water[dkey(Date.now())]=a2;save();toast('Rimossi '+r.ml+' ml');render()}}
   else if(act==='settings')openSettings();
   else if(act==='addfast')openFastSheet(dkey(Date.now()));
